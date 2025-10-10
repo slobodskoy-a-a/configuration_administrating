@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """
 Эмулятор командной строки ОС (Вариант 20)
-Этап 1: REPL - минимальный прототип
+Этап 2: Конфигурация - делаем эмулятор настраиваемым
 """
 
 import sys
+import argparse
+import os
 
 
 class VFS:
@@ -52,41 +54,107 @@ def cmd_exit(vfs, args):
     sys.exit(0)
 
 
-def main_loop():
+def run_startup_script(script_path, vfs, prompt):
     """
-    Основной цикл REPL (Read-Eval-Print Loop)
+    Выполняет команды из стартового скрипта
+    Ошибочные строки пропускаются, выполнение продолжается
     """
-    # Инициализация VFS (пока только имя)
-    vfs = VFS()
+    if not os.path.exists(script_path):
+        print(f"Ошибка: Стартовый скрипт не найден: {script_path}")
+        return
 
-    # Словарь доступных команд
+    print(f"Выполнение стартового скрипта: {script_path}")
+    print("-" * 50)
+
     commands = {
         'ls': cmd_ls,
         'cd': cmd_cd,
         'exit': cmd_exit,
     }
 
-    print("=== Эмулятор командной строки ОС ===")
-    print("Доступные команды: ls, cd, exit")
-    print("Для выхода введите 'exit'")
-    print("=" * 40)
+    try:
+        with open(script_path, 'r', encoding='utf-8') as f:
+            line_number = 0
+            for line in f:
+                line_number += 1
+                line = line.strip()
+
+                # Пропускаем пустые строки и комментарии
+                if not line or line.startswith('#'):
+                    continue
+
+                # Отображаем введенную команду (ЗДЕСЬ ИСПРАВЛЕНИЕ - БЕЗ ПРОБЕЛА)
+                print(f"{prompt}{line}")
+
+                # Парсим и выполняем команду
+                cmd_name, args = parse_input(line)
+
+                if cmd_name in commands:
+                    try:
+                        result = commands[cmd_name](vfs, args)
+                        if result:
+                            print(result)
+                    except Exception as e:
+                        print(f"Ошибка в скрипте на строке {line_number}: {e}")
+                elif cmd_name:
+                    print(f"{vfs.name}: {cmd_name}: команда не найдена")
+
+                print()  # Пустая строка для читаемости
+
+    except Exception as e:
+        print(f"Ошибка во время выполнения скрипта: {e}")
+
+    print("-" * 50)
+    print("Выполнение стартового скрипта завершено")
+
+
+def parse_arguments():
+    """
+    Парсит параметры командной строки
+    """
+    parser = argparse.ArgumentParser(
+        description='Эмулятор командной строки ОС - настраиваемая среда',
+        epilog='Пример: python3 emulator.py --vfs_path ./my_vfs --startup_script ./init.txt'
+    )
+
+    parser.add_argument(
+        '--vfs_path',
+        help='Путь к физическому расположению VFS (для будущего использования)'
+    )
+
+    parser.add_argument(
+        '--startup_script',
+        help='Путь к стартовому скрипту с командами для выполнения'
+    )
+
+    return parser.parse_args()
+
+
+def main_loop(vfs, prompt):
+    """
+    Основной цикл REPL (Read-Eval-Print Loop)
+    """
+    commands = {
+        'ls': cmd_ls,
+        'cd': cmd_cd,
+        'exit': cmd_exit,
+    }
+
+    print("Вход в интерактивный режим. Введите 'exit' для выхода.")
+    print("=" * 50)
 
     while True:
         try:
-            # Формируем приглашение с именем VFS
-            user_input = input(f"{vfs.name} $ ").strip()
+            user_input = input(f"{prompt} ").strip()
         except (EOFError, KeyboardInterrupt):
             print("\nЗавершение работы эмулятора")
             break
 
-        # Парсим ввод
         cmd_name, args = parse_input(user_input)
 
-        # Пропускаем пустые строки
         if not cmd_name:
             continue
 
-        # Выполняем команду
         if cmd_name in commands:
             try:
                 result = commands[cmd_name](vfs, args)
@@ -98,51 +166,30 @@ def main_loop():
             print(f"{vfs.name}: {cmd_name}: команда не найдена")
 
 
-def demonstrate_prototype():
+def main():
     """
-    Демонстрация работы прототипа в интерактивном режиме
+    Главная функция с поддержкой конфигурации
     """
-    print("Демонстрация работы эмулятора:")
-    print()
+    # Парсим аргументы командной строки
+    args = parse_arguments()
 
-    # Тестовые случаи
-    test_cases = [
-        "ls",
-        "ls /home/user",
-        "cd",
-        "cd /var/log",
-        "unknown_command",
-        "ls arg1 arg2 arg3",
-        "exit"
-    ]
+    # Отладочный вывод всех заданных параметров
+    print("=== Конфигурация эмулятора ===")
+    print(f"Путь к VFS: {args.vfs_path or 'Не указан'}")
+    print(f"Стартовый скрипт: {args.startup_script or 'Не указан'}")
+    print("=" * 40)
 
+    # Инициализация VFS
     vfs = VFS()
-    commands = {
-        'ls': cmd_ls,
-        'cd': cmd_cd,
-        'exit': cmd_exit,
-    }
+    prompt = f"{vfs.name} $"
 
-    for test_input in test_cases:
-        print(f"{vfs.name} $ {test_input}")
-        cmd_name, args = parse_input(test_input)
+    # Выполняем стартовый скрипт если указан
+    if args.startup_script:
+        run_startup_script(args.startup_script, vfs, prompt)
 
-        if cmd_name in commands:
-            try:
-                result = commands[cmd_name](vfs, args)
-                if result:
-                    print(result)
-            except Exception as e:
-                print(f"Ошибка выполнения: {e}")
-        elif cmd_name:
-            print(f"{vfs.name}: {cmd_name}: команда не найдена")
-        print()
+    # Запускаем интерактивный режим
+    main_loop(vfs, prompt)
 
 
 if __name__ == "__main__":
-    # Если передан аргумент 'demo', показываем демонстрацию
-    if len(sys.argv) > 1 and sys.argv[1] == "demo":
-        demonstrate_prototype()
-    else:
-        # Иначе запускаем интерактивный режим
-        main_loop()
+    main()
