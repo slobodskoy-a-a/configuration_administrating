@@ -1,0 +1,37 @@
+# Тестовый скрипт для Этапа 4 - Основные команды
+vfs-info
+pwd
+
+# Тестируем ls
+ls
+ls /home
+
+# Тестируем cd
+cd home
+pwd
+ls
+
+cd user/documents
+pwd
+ls
+
+cd /
+pwd
+
+# Тестируем find
+find file
+find .txt
+find config
+
+# Тестируем uniq
+cd /var/log
+ls
+# Для uniq нужен файл с дубликатами - создадим тестовый
+cd /
+ls
+
+# Сохраняем VFS
+vfs-save stage4_backup.json
+vfs-info
+
+exit

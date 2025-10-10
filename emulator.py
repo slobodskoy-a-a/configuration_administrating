@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Эмулятор командной строки ОС (Вариант 20)
-Этап 3: VFS - подключаем виртуальную файловую систему
+Этап 4: Основные команды - реализуем логику работы с VFS
 """
 
 import sys
@@ -29,6 +29,7 @@ class VFS:
         self.root = VFSNode("/", "directory")
         self.current_path = "/"
         self.physical_path = None
+        self.current_node = self.root
 
     def load_from_json(self, json_path):
         """
@@ -44,6 +45,7 @@ class VFS:
             self.physical_path = json_path
             self.root = VFSNode("/", "directory")
             self._build_tree(self.root, data)
+            self.current_node = self.root
             print(f"VFS загружена из {json_path}")
             return True
 
@@ -77,53 +79,148 @@ class VFS:
                     new_node = VFSNode(name, "file", str(content))
                     node.children[name] = new_node
 
-    def get_current_directory(self):
+    def change_directory(self, path):
         """
-        Возвращает текущую директорию
+        Изменяет текущую директорию (команда cd)
         """
-        if self.current_path == "/":
-            return self.root
+        if not path or path == "~":
+            # Домашняя директория - корень
+            self.current_node = self.root
+            self.current_path = "/"
+            return True
 
-        path_parts = self.current_path.strip("/").split("/")
-        current = self.root
-        for part in path_parts:
-            if part and part in current.children and current.children[part].type == "directory":
-                current = current.children[part]
-            else:
-                return None
-        return current
-
-    def find_node(self, path):
-        """
-        Находит узел по указанному пути
-        """
         if path.startswith("/"):
             # Абсолютный путь
+            target_node = self.root
             path_parts = path.strip("/").split("/")
-            current = self.root
         else:
             # Относительный путь
+            target_node = self.current_node
             path_parts = path.split("/")
-            current = self.get_current_directory()
-            if current is None:
-                return None
 
         for part in path_parts:
             if not part or part == ".":
                 continue
             elif part == "..":
                 # Переход на уровень выше (упрощенная реализация)
-                if current != self.root:
-                    # В реальной реализации нужно вычислять родительскую директорию
-                    pass
+                if target_node != self.root:
+                    # В реальной системе нужно отслеживать родительские узлы
+                    # Для простоты возвращаемся в корень
+                    target_node = self.root
+                    self.current_path = "/"
                 continue
 
-            if part in current.children:
-                current = current.children[part]
+            if part in target_node.children and target_node.children[part].type == "directory":
+                target_node = target_node.children[part]
+            else:
+                return False
+
+        self.current_node = target_node
+        # Обновляем текущий путь
+        if path.startswith("/"):
+            self.current_path = path if path != "/" else "/"
+        else:
+            # Для относительных путей упрощаем - всегда корень
+            self.current_path = "/"
+        return True
+
+    def list_directory(self, path=None):
+        """
+        Список содержимого директории (команда ls)
+        """
+        if path:
+            target_node = self._find_node(path)
+            if not target_node:
+                return None
+        else:
+            target_node = self.current_node
+
+        if target_node.type != "directory":
+            return None
+
+        items = []
+        for name, node in target_node.children.items():
+            if node.type == "directory":
+                items.append(f"{name}/")
+            else:
+                items.append(name)
+
+        return sorted(items)
+
+    def find_files(self, pattern, start_path=None):
+        """
+        Поиск файлов по шаблону (команда find)
+        """
+        if start_path:
+            start_node = self._find_node(start_path)
+            if not start_node:
+                return []
+        else:
+            start_node = self.current_node
+
+        results = []
+        self._find_recursive(start_node, pattern, "", results)
+        return results
+
+    def _find_recursive(self, node, pattern, current_path, results):
+        """
+        Рекурсивный поиск файлов
+        """
+        for name, child_node in node.children.items():
+            full_path = f"{current_path}/{name}" if current_path else name
+
+            if pattern in name:
+                results.append(full_path)
+
+            if child_node.type == "directory":
+                self._find_recursive(child_node, pattern, full_path, results)
+
+    def uniq_content(self, file_path):
+        """
+        Убирает соседние дубликаты строк (команда uniq)
+        """
+        node = self._find_node(file_path)
+        if not node or node.type != "file":
+            return None
+
+        lines = node.content.split('\n')
+        unique_lines = []
+        prev_line = None
+
+        for line in lines:
+            if line != prev_line:
+                unique_lines.append(line)
+                prev_line = line
+
+        return '\n'.join(unique_lines)
+
+    def _find_node(self, path):
+        """
+        Находит узел по указанному пути
+        """
+        if path.startswith("/"):
+            # Абсолютный путь
+            target_node = self.root
+            path_parts = path.strip("/").split("/")
+        else:
+            # Относительный путь
+            target_node = self.current_node
+            path_parts = path.split("/")
+
+        for part in path_parts:
+            if not part or part == ".":
+                continue
+            elif part == "..":
+                # Упрощенная реализация - возврат в корень
+                target_node = self.root
+                continue
+
+            if part in target_node.children:
+                target_node = target_node.children[part]
             else:
                 return None
 
-        return current
+        return target_node
 
     def save_to_json(self, output_path):
         """
@@ -144,9 +241,6 @@ class VFS:
         Рекурсивно сериализует дерево VFS в словарь
         """
         if node.type == "file":
-            # Для бинарных данных можно использовать base64, но пока просто текст
-            if any(char in node.content for char in ['\x00', '\xff', '\xfe']):
-                return f"base64:{base64.b64encode(node.content.encode('utf-8')).decode('utf-8')}"
             return node.content
         else:
             result = {}
@@ -167,22 +261,69 @@ def parse_input(input_string):
 
 def cmd_ls(vfs, args):
     """
-    Команда ls - заглушка, выводит свое имя и аргументы
+    Команда ls - показывает содержимое текущей директории
     """
-    if args:
-        return f"ls: аргументы - {', '.join(args)}"
-    else:
-        return "ls: без аргументов"
+    path = args[0] if args else None
+    items = vfs.list_directory(path)
+
+    if items is None:
+        return f"ls: невозможно получить доступ к '{path}': Нет такого файла или каталога"
+
+    if not items:
+        return ""  # Пустая директория
+
+    # Выводим в несколько колонок для красоты
+    return "  ".join(items)
 
 
 def cmd_cd(vfs, args):
     """
-    Команда cd - заглушка, выводит свое имя и аргументы
+    Команда cd - изменяет текущую директорию
     """
-    if args:
-        return f"cd: аргументы - {', '.join(args)}"
+    if not args:
+        # Без аргументов - переход в корень
+        path = "/"
     else:
-        return "cd: без аргументов"
+        path = args[0]
+
+    if vfs.change_directory(path):
+        return ""  # Успешная смена директории не выводит ничего
+    else:
+        return f"cd: {path}: Нет такого файла или каталога"
+
+
+def cmd_find(vfs, args):
+    """
+    Команда find - поиск файлов по шаблону
+    """
+    if not args:
+        return "find: укажите шаблон для поиска"
+
+    pattern = args[0]
+    start_path = args[1] if len(args) > 1 else None
+
+    results = vfs.find_files(pattern, start_path)
+
+    if not results:
+        return f"Файлы с шаблоном '{pattern}' не найдены"
+
+    return "\n".join(results)
+
+
+def cmd_uniq(vfs, args):
+    """
+    Команда uniq - убирает соседние дубликаты строк
+    """
+    if not args:
+        return "uniq: укажите файл"
+
+    file_path = args[0]
+    result = vfs.uniq_content(file_path)
+
+    if result is None:
+        return f"uniq: {file_path}: Нет такого файла или каталога"
+
+    return result
 
 
 def cmd_vfs_save(vfs, args):
@@ -206,8 +347,15 @@ def cmd_vfs_info(vfs, args):
     info = f"Имя VFS: {vfs.name}\n"
     info += f"Текущий путь: {vfs.current_path}\n"
     info += f"Физический путь: {vfs.physical_path or 'Не указан'}\n"
-    info += f"Корневая директория: {len(vfs.root.children)} элементов"
+    info += f"Элементов в текущей директории: {len(vfs.current_node.children) if vfs.current_node.children else 0}"
     return info
+
+
+def cmd_pwd(vfs, args):
+    """
+    Команда pwd - показывает текущую директорию
+    """
+    return vfs.current_path
 
 
 def cmd_exit(vfs, args):
@@ -233,6 +381,9 @@ def run_startup_script(script_path, vfs, prompt):
     commands = {
         'ls': cmd_ls,
         'cd': cmd_cd,
+        'find': cmd_find,
+        'uniq': cmd_uniq,
+        'pwd': cmd_pwd,
         'vfs-save': cmd_vfs_save,
         'vfs-info': cmd_vfs_info,
         'exit': cmd_exit,
@@ -303,6 +454,9 @@ def main_loop(vfs, prompt):
     commands = {
         'ls': cmd_ls,
         'cd': cmd_cd,
+        'find': cmd_find,
+        'uniq': cmd_uniq,
+        'pwd': cmd_pwd,
         'vfs-save': cmd_vfs_save,
         'vfs-info': cmd_vfs_info,
         'exit': cmd_exit,
