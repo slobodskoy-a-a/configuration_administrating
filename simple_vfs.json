@@ -1,0 +1,23 @@
+{
+  "home": {
+    "user": {
+      "documents": {
+        "file1.txt": "Содержимое файла 1",
+        "file2.txt": "Содержимое файла 2"
+      },
+      "downloads": {
+        "image.png": "base64:c29tZSBiaW5hcnkgZGF0YQ=="
+      }
+    }
+  },
+  "etc": {
+    "config.txt": "Конфигурационные настройки",
+    "system.conf": "Системные настройки"
+  },
+  "var": {
+    "log": {
+      "system.log": "Логи системы",
+      "app.log": "Логи приложения"
+    }
+  }
+}
