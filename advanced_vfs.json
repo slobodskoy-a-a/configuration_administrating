@@ -1,0 +1,31 @@
+{
+  "home": {
+    "user": {
+      "documents": {
+        "file1.txt": "строка1\nстрока2\nстрока2\nстрока3\nстрока3\nстрока3",
+        "file2.txt": "уникальная\nуникальная\nдругая\nдругая\nтретья",
+        "report.pdf": "base64:c29tZSBiaW5hcnkgZGF0YQ=="
+      },
+      "downloads": {
+        "image.png": "base64:c29tZSBiaW5hcnkgZGF0YQ==",
+        "archive.zip": "base64:c29tZSBiaW5hcnkgZGF0YQ=="
+      }
+    }
+  },
+  "etc": {
+    "config.txt": "настройка1\nнастройка2\nнастройка1",
+    "system.conf": "системные настройки"
+  },
+  "var": {
+    "log": {
+      "system.log": "лог1\nлог1\nлог2\nлог3",
+      "app.log": "приложение\nприложение\nошибка"
+    }
+  },
+  "tmp": {
+    "cache": {
+      "temp1.tmp": "временные данные",
+      "temp2.tmp": "кеш"
+    }
+  }
+}
