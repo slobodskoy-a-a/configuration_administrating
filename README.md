@@ -177,4 +177,4 @@ python3 emulator.py --vfs_path existing_data.json --command "vfs-info" --command
 python3 emulator.py --vfs_path existing_data.json --command "mkdir new_directory" --command "touch new_directory/file.txt" --command "vfs-save modified_data.json"
 ```
 ## Список публичных git-сервисов для репозиториев ПР:
-- Github: https://github.com/slobodskoy-a-a/configuration_administrating/tree/master
+- Github: https://github.com/slobodskoy-a-a/confi   guration_administrating/tree/master
