@@ -1,0 +1,5 @@
+# Тест команд VFS
+vfs-info
+ls
+vfs-save my_backup.json
+exit

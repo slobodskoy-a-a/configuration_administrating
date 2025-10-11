@@ -1,0 +1,6 @@
+# Тестовый скрипт для VFS
+vfs-info
+ls
+vfs-save backup_vfs.json
+vfs-info
+exit
