@@ -1,0 +1,42 @@
+# Тестовый скрипт для Этапа 5 - Дополнительные команды
+help
+
+# Начинаем с чистой VFS
+vfs-info
+ls
+
+# Создаем структуру директорий
+mkdir projects
+mkdir projects/python
+mkdir projects/cpp
+mkdir documents
+
+ls
+
+# Создаем файлы
+touch file1.txt
+touch projects/python/main.py
+touch projects/cpp/app.cpp
+touch documents/report.doc
+
+ls
+ls projects
+ls projects/python
+
+# Тестируем удаление
+rmdir empty_dir  # Должна быть ошибка - нет такой директории
+
+# Создаем пустую директорию и удаляем ее
+mkdir temp_dir
+ls
+rmdir temp_dir
+ls
+
+# Пытаемся удалить непустую директорию
+rmdir projects  # Должна быть ошибка - директория не пуста
+
+# Сохраняем нашу созданную VFS
+vfs-save created_vfs.json
+vfs-info
+
+exit

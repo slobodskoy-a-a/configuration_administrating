@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Эмулятор командной строки ОС (Вариант 20)
-Этап 4: Основные команды - реализуем логику работы с VFS
+Этап 5: Дополнительные команды - модификация VFS в памяти
 """
 
 import sys
@@ -194,6 +194,118 @@ class VFS:
 
         return '\n'.join(unique_lines)
 
+    def create_directory(self, path):
+        """
+        Создает новую директорию (команда mkdir)
+        """
+        if not path:
+            return False
+
+        if path.startswith("/"):
+            # Абсолютный путь
+            parent_node = self.root
+            path_parts = path.strip("/").split("/")
+        else:
+            # Относительный путь
+            parent_node = self.current_node
+            path_parts = path.split("/")
+
+        # Создаем все промежуточные директории
+        for i, part in enumerate(path_parts):
+            if not part:
+                continue
+
+            if part in parent_node.children:
+                if parent_node.children[part].type == "directory":
+                    parent_node = parent_node.children[part]
+                else:
+                    return False  # Файл с таким именем уже существует
+            else:
+                # Создаем новую директорию
+                if i == len(path_parts) - 1:
+                    # Последняя часть - создаем конечную директорию
+                    new_dir = VFSNode(part, "directory")
+                    parent_node.children[part] = new_dir
+                    return True
+                else:
+                    # Промежуточная директория
+                    new_dir = VFSNode(part, "directory")
+                    parent_node.children[part] = new_dir
+                    parent_node = new_dir
+
+        return True
+
+    def remove_directory(self, path):
+        """
+        Удаляет пустую директорию (команда rmdir)
+        """
+        if not path:
+            return False
+
+        node = self._find_node(path)
+        if not node:
+            return False
+
+        if node.type != "directory":
+            return False
+
+        if node.children:
+            return False  # Директория не пуста
+
+        # Находим родительский узел и удаляем
+        parent_path = "/".join(path.split("/")[:-1])
+        dir_name = path.split("/")[-1]
+
+        if parent_path:
+            parent_node = self._find_node(parent_path)
+        else:
+            parent_node = self.current_node
+
+        if parent_node and dir_name in parent_node.children:
+            del parent_node.children[dir_name]
+            return True
+
+        return False
+
+    def create_file(self, path, content=""):
+        """
+        Создает новый файл (команда touch)
+        """
+        if not path:
+            return False
+
+        if path.startswith("/"):
+            # Абсолютный путь
+            parent_node = self.root
+            path_parts = path.strip("/").split("/")
+        else:
+            # Относительный путь
+            parent_node = self.current_node
+            path_parts = path.split("/")
+
+        # Добираемся до родительской директории
+        for i, part in enumerate(path_parts[:-1]):
+            if not part:
+                continue
+
+            if part in parent_node.children:
+                if parent_node.children[part].type == "directory":
+                    parent_node = parent_node.children[part]
+                else:
+                    return False  # На пути есть файл, а не директория
+            else:
+                return False  # Промежуточная директория не существует
+
+        # Создаем файл
+        filename = path_parts[-1]
+        if filename in parent_node.children:
+            # Файл уже существует - обновляем время (в нашей реализации просто возвращаем успех)
+            return True
+        else:
+            new_file = VFSNode(filename, "file", content)
+            parent_node.children[filename] = new_file
+            return True
+
     def _find_node(self, path):
         """
         Находит узел по указанному пути
@@ -326,6 +438,48 @@ def cmd_uniq(vfs, args):
     return result
 
 
+def cmd_mkdir(vfs, args):
+    """
+    Команда mkdir - создает новую директорию
+    """
+    if not args:
+        return "mkdir: укажите имя директории"
+
+    path = args[0]
+    if vfs.create_directory(path):
+        return f"Директория '{path}' создана"
+    else:
+        return f"mkdir: невозможно создать директорию '{path}'"
+
+
+def cmd_rmdir(vfs, args):
+    """
+    Команда rmdir - удаляет пустую директорию
+    """
+    if not args:
+        return "rmdir: укажите имя директории"
+
+    path = args[0]
+    if vfs.remove_directory(path):
+        return f"Директория '{path}' удалена"
+    else:
+        return f"rmdir: невозможно удалить директорию '{path}'"
+
+
+def cmd_touch(vfs, args):
+    """
+    Команда touch - создает новый файл
+    """
+    if not args:
+        return "touch: укажите имя файла"
+
+    path = args[0]
+    if vfs.create_file(path):
+        return f"Файл '{path}' создан"
+    else:
+        return f"touch: невозможно создать файл '{path}'"
+
+
 def cmd_vfs_save(vfs, args):
     """
     Команда vfs-save - сохраняет состояние VFS на диск
@@ -358,6 +512,43 @@ def cmd_pwd(vfs, args):
     return vfs.current_path
 
 
+def cmd_help(vfs, args):
+    """
+    Команда help - показывает справку по командам
+    """
+    help_text = """
+Доступные команды:
+
+Базовые команды:
+  ls [путь]        - список файлов и директорий
+  cd [путь]        - смена текущей директории
+  pwd              - показать текущий путь
+
+Поиск и обработка:
+  find <шаблон>    - поиск файлов по имени
+  uniq <файл>      - убрать соседние дубликаты строк
+
+Создание и удаление:
+  mkdir <директория> - создать новую директорию
+  rmdir <директория> - удалить пустую директорию
+  touch <файл>     - создать новый файл
+
+Системные команды:
+  vfs-info         - информация о VFS
+  vfs-save <путь>  - сохранить VFS в файл
+  help             - эта справка
+  exit             - выход из эмулятора
+
+Примеры:
+  ls /home
+  cd documents
+  mkdir new_folder
+  touch new_file.txt
+  find .txt
+"""
+    return help_text.strip()
+
+
 def cmd_exit(vfs, args):
     """
     Команда exit - завершает работу эмулятора
@@ -383,9 +574,13 @@ def run_startup_script(script_path, vfs, prompt):
         'cd': cmd_cd,
         'find': cmd_find,
         'uniq': cmd_uniq,
+        'mkdir': cmd_mkdir,
+        'rmdir': cmd_rmdir,
+        'touch': cmd_touch,
         'pwd': cmd_pwd,
         'vfs-save': cmd_vfs_save,
         'vfs-info': cmd_vfs_info,
+        'help': cmd_help,
         'exit': cmd_exit,
     }
 
@@ -456,13 +651,17 @@ def main_loop(vfs, prompt):
         'cd': cmd_cd,
         'find': cmd_find,
         'uniq': cmd_uniq,
+        'mkdir': cmd_mkdir,
+        'rmdir': cmd_rmdir,
+        'touch': cmd_touch,
         'pwd': cmd_pwd,
         'vfs-save': cmd_vfs_save,
         'vfs-info': cmd_vfs_info,
+        'help': cmd_help,
         'exit': cmd_exit,
     }
 
-    print("Вход в интерактивный режим. Введите 'exit' для выхода.")
+    print("Вход в интерактивный режим. Введите 'help' для справки, 'exit' для выхода.")
     print("=" * 50)
 
     while True:
