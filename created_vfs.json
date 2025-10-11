@@ -1,0 +1,22 @@
+{
+  "home": {
+    "user": {
+      "documents": {
+        "file1.txt": "строка1\nстрока2\nстрока2\nстрока3",
+        "file2.txt": "уникальная\nдругая\nтретья"
+      }
+    }
+  },
+  "projects": {
+    "python": {
+      "main.py": ""
+    },
+    "cpp": {
+      "app.cpp": ""
+    }
+  },
+  "documents": {
+    "report.doc": ""
+  },
+  "file1.txt": ""
+}
